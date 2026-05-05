@@ -1,0 +1,26 @@
+# Virtual environment
+.venv/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+
+# Runtime generated files
+app.log
+uploads/*
+outputs/*
+!uploads/.gitkeep
+!outputs/.gitkeep
+
+# Dataset — too large for git
+dataset/
+
+# Notebooks — kept locally but not tracked in git
+python-notebook/
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+*.bat~

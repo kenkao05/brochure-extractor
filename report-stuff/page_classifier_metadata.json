@@ -1,0 +1,24 @@
+{
+  "model_name": "page_classifier",
+  "architecture": "MobileNetV2 + GlobalAveragePooling2D + Dense(128) + Dropout(0.3) + Dense(1, sigmoid)",
+  "input_shape": [
+    224,
+    224,
+    3
+  ],
+  "output": "sigmoid probability \u2014 >= 0.5 means product page",
+  "threshold": 0.5,
+  "classes": {
+    "0": "non_product",
+    "1": "product"
+  },
+  "phase1_best_val_accuracy": 0.7916666865348816,
+  "phase2_best_val_accuracy": 0.8392857313156128,
+  "final_accuracy": 0.8392857142857143,
+  "final_precision": 0.8629032258064516,
+  "final_recall": 0.9145299145299145,
+  "final_f1": 0.8879668049792532,
+  "roc_auc": 0.8102899279369867,
+  "training_samples": 677,
+  "validation_samples": 168
+}

@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Brochure Extractor</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:           #f5f0e8;
+      --surface:      #fdf8f0;
+      --surface2:     #ede8df;
+      --border:       #d4c9b8;
+      --border-hi:    #8b6f47;
+      --text:         #2c1f0e;
+      --text-muted:   #7a6652;
+      --accent:       #7c4f2a;
+      --accent-hi:    #5c3418;
+      --success:      #4a7c59;
+      --danger:       #9b3a2a;
+      --log-bg:       #1a1208;
+      --log-text:     #d4c9a8;
+      --log-success:  #6fcf8a;
+      --log-skip:     #8899aa;
+      --log-error:    #ff7070;
+      --radius:       12px;
+      --font:         'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+
+    html, body {
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 15px;
+      line-height: 1.6;
+    }
+
+    .page {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 16px;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 660px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 44px 40px;
+      box-shadow: 0 4px 24px rgba(100, 70, 30, 0.10);
+    }
+
+    /* ── Header ── */
+    .header { text-align: center; margin-bottom: 32px; }
+    .header h1 {
+      font-size: 1.7rem;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: -0.3px;
+    }
+    .header p { color: var(--text-muted); margin-top: 6px; font-size: 0.88rem; }
+
+    /* ── Drop Zone ── */
+    .drop-zone {
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 44px 24px;
+      text-align: center;
+      cursor: pointer;
+      background: var(--surface2);
+      position: relative;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .drop-zone:hover, .drop-zone.dragover {
+      border-color: var(--border-hi);
+      background: #e8dfd0;
+    }
+    .drop-zone input[type="file"] {
+      position: absolute; inset: 0; opacity: 0;
+      cursor: pointer; width: 100%; height: 100%;
+    }
+    .drop-icon { font-size: 2.4rem; margin-bottom: 10px; display: block; }
+    .drop-label { font-size: 0.97rem; font-weight: 600; color: var(--text); }
+    .drop-hint  { font-size: 0.80rem; color: var(--text-muted); margin-top: 4px; }
+
+    /* ── File List ── */
+    #file-list { margin-top: 18px; display: flex; flex-direction: column; gap: 8px; }
+    .file-item {
+      display: flex; align-items: center; justify-content: space-between;
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 8px; padding: 9px 14px; font-size: 0.86rem;
+    }
+    .file-item span {
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      max-width: 85%; color: var(--text);
+    }
+    .remove-btn {
+      background: none; border: none; cursor: pointer;
+      color: var(--text-muted); font-size: 0.95rem;
+      padding: 2px 6px; border-radius: 4px;
+      transition: color 0.15s;
+    }
+    .remove-btn:hover { color: var(--danger); }
+
+    /* ── Buttons ── */
+    .btn {
+      display: block; width: 100%; margin-top: 22px;
+      padding: 13px; font-size: 0.97rem; font-weight: 600;
+      border: none; border-radius: var(--radius);
+      cursor: pointer; transition: background 0.2s, opacity 0.2s;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hi); }
+    .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-secondary {
+      background: var(--surface2); color: var(--text);
+      border: 1px solid var(--border); margin-top: 12px;
+    }
+    .btn-secondary:hover { background: var(--border); }
+
+    /* ── Progress Bar ── */
+    #progress-wrap {
+      margin-top: 22px; display: none;
+    }
+    .progress-label {
+      font-size: 0.82rem; color: var(--text-muted);
+      margin-bottom: 6px; display: flex;
+      justify-content: space-between;
+    }
+    .progress-track {
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 99px; height: 8px; overflow: hidden;
+    }
+    .progress-bar {
+      height: 100%; width: 0%;
+      background: var(--accent);
+      border-radius: 99px;
+      transition: width 0.4s ease;
+    }
+
+    /* ── Classification Stats ── */
+    .stat-box {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 10px 8px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      gap: 2px;
+    }
+    .stat-icon  { font-size: 1.1rem; }
+    .stat-label { font-size: 0.72rem; color: var(--text-muted); font-weight: 500; }
+    .stat-value { font-size: 1.2rem; font-weight: 700; color: var(--accent); }
+
+    /* ── Log Terminal ── */
+    #log-wrap {
+      margin-top: 18px; display: none;
+    }
+    #log-box {
+      background: var(--log-bg);
+      border: 1px solid #3a2a10;
+      border-radius: 8px;
+      padding: 14px 16px;
+      font-family: 'Courier New', 'Consolas', monospace;
+      font-size: 0.78rem;
+      line-height: 1.7;
+      max-height: 260px;
+      overflow-y: auto;
+      color: var(--log-text);
+    }
+    .log-line { display: block; }
+    .log-line.success { color: var(--log-success); }
+    .log-line.skip    { color: var(--log-skip); }
+    .log-line.error   { color: var(--log-error); }
+
+    /* ── Download Section ── */
+    #download-section {
+      margin-top: 20px; display: none;
+    }
+    .download-title {
+      font-size: 0.88rem; font-weight: 600;
+      color: var(--success); margin-bottom: 10px;
+    }
+    .download-btn {
+      display: flex; align-items: center; gap: 10px;
+      width: 100%; padding: 11px 16px;
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 8px; cursor: pointer; margin-bottom: 8px;
+      font-size: 0.88rem; color: var(--text);
+      transition: background 0.15s, border-color 0.15s;
+      text-decoration: none;
+    }
+    .download-btn:hover { background: #e0d8cc; border-color: var(--accent); }
+
+    /* ── Footer ── */
+    .footer {
+      margin-top: 28px; font-size: 0.76rem;
+      color: var(--text-muted); text-align: center;
+    }
+  </style>
+</head>
+<body>
+<div class="page">
+  <div class="card">
+
+    <div class="header">
+      <h1>📋 Brochure Extractor</h1>
+      <p>Upload a product catalogue PDF — get a structured Excel file back</p>
+    </div>
+
+    <div class="drop-zone" id="drop-zone">
+      <input type="file" id="file-input" accept=".pdf" multiple />
+      <span class="drop-icon">📂</span>
+      <div class="drop-label">Drag PDF files here or click to browse</div>
+      <div class="drop-hint">One Excel output per PDF · Max 50 MB per file</div>
+    </div>
+
+    <div id="file-list"></div>
+
+    <button class="btn btn-primary" id="extract-btn" disabled>
+      Extract Products
+    </button>
+
+    <!-- Progress Bar -->
+    <div id="progress-wrap">
+      <div class="progress-label">
+        <span id="progress-label-text">Processing...</span>
+        <span id="progress-pct">0%</span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-bar" id="progress-bar"></div>
+      </div>
+    </div>
+
+    <!-- Classification Stats -->
+    <div id="stats-bar" style="display:none; margin-top:16px;">
+      <div style="
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+      ">
+        <div class="stat-box" id="stat-total">
+          <span class="stat-icon">📄</span>
+          <span class="stat-label">Total</span>
+          <span class="stat-value" id="val-total">0</span>
+        </div>
+        <div class="stat-box" id="stat-product">
+          <span class="stat-icon">✅</span>
+          <span class="stat-label">Product</span>
+          <span class="stat-value" id="val-product">0</span>
+        </div>
+        <div class="stat-box" id="stat-skipped">
+          <span class="stat-icon">⏭️</span>
+          <span class="stat-label">Skipped</span>
+          <span class="stat-value" id="val-skipped">0</span>
+        </div>
+        <div class="stat-box" id="stat-remaining">
+          <span class="stat-icon">⏳</span>
+          <span class="stat-label">Remaining</span>
+          <span class="stat-value" id="val-remaining">0</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Log Terminal -->
+    <div id="log-wrap">
+      <div id="log-box"></div>
+    </div>
+
+    <!-- Download Section -->
+    <div id="download-section">
+      <div class="download-title">✅ Processing complete — click to download:</div>
+      <div id="download-links"></div>
+      <button class="btn btn-secondary" id="reset-btn">Process More Files</button>
+    </div>
+
+  </div>
+
+  <div class="footer">
+    MobileNetV2 CNN · Groq Llama 3.3 70B · Tesseract OCR 5.3.4
+  </div>
+</div>
+
+<script>
+  let selectedFiles = [];
+
+  const dropZone        = document.getElementById("drop-zone");
+  const fileInput       = document.getElementById("file-input");
+  const fileListEl      = document.getElementById("file-list");
+  const extractBtn      = document.getElementById("extract-btn");
+  const progressWrap    = document.getElementById("progress-wrap");
+  const progressBar     = document.getElementById("progress-bar");
+  const progressPct     = document.getElementById("progress-pct");
+  const progressLabel   = document.getElementById("progress-label-text");
+  const logWrap         = document.getElementById("log-wrap");
+  const logBox          = document.getElementById("log-box");
+  const downloadSection = document.getElementById("download-section");
+  const downloadLinks   = document.getElementById("download-links");
+  const resetBtn        = document.getElementById("reset-btn");
+  const statsBar        = document.getElementById("stats-bar");
+
+  // ── File handling ──────────────────────────────────────────────────────────
+  fileInput.addEventListener("change", () => {
+    addFiles(Array.from(fileInput.files));
+    fileInput.value = "";
+  });
+
+  dropZone.addEventListener("dragover",  (e) => { e.preventDefault(); dropZone.classList.add("dragover"); });
+  dropZone.addEventListener("dragleave", ()  => { dropZone.classList.remove("dragover"); });
+  dropZone.addEventListener("drop", (e) => {
+    e.preventDefault();
+    dropZone.classList.remove("dragover");
+    addFiles(Array.from(e.dataTransfer.files).filter(f => f.name.toLowerCase().endsWith(".pdf")));
+  });
+
+  function addFiles(files) {
+    files.forEach(f => {
+      if (!selectedFiles.find(x => x.name === f.name && x.size === f.size))
+        selectedFiles.push(f);
+    });
+    renderFileList();
+  }
+
+  function removeFile(i) {
+    selectedFiles.splice(i, 1);
+    renderFileList();
+  }
+
+  function renderFileList() {
+    fileListEl.innerHTML = "";
+    selectedFiles.forEach((f, i) => {
+      const item = document.createElement("div");
+      item.className = "file-item";
+      item.innerHTML = `
+        <span>📄 ${f.name} <small style="color:var(--text-muted)">(${(f.size/1024/1024).toFixed(2)} MB)</small></span>
+        <button class="remove-btn" onclick="removeFile(${i})">✕</button>`;
+      fileListEl.appendChild(item);
+    });
+    extractBtn.disabled = selectedFiles.length === 0;
+  }
+
+  // ── Extract ────────────────────────────────────────────────────────────────
+  extractBtn.addEventListener("click", async () => {
+    if (!selectedFiles.length) return;
+
+    // Reset UI
+    extractBtn.disabled = true;
+    logBox.innerHTML = "";
+    downloadLinks.innerHTML = "";
+    downloadSection.style.display = "none";
+    progressWrap.style.display = "block";
+    logWrap.style.display = "block";
+    statsBar.style.display = "none";
+    resetStats();
+    setProgress(0, "Starting...");
+
+    const formData = new FormData();
+    selectedFiles.forEach(f => formData.append("files", f));
+
+    try {
+      const response = await fetch("/process", { method: "POST", body: formData });
+
+      if (!response.ok) {
+        let msg = `Server error ${response.status}`;
+        try { msg = (await response.json()).error || msg; } catch(_) {}
+        appendLog("❌ " + msg, "error");
+        return;
+      }
+
+      const reader  = response.body.getReader();
+      const decoder = new TextDecoder();
+      let   buffer  = "";
+      let   logCount = 0;
+
+      let pulsePct = 5;
+      const pulse = setInterval(() => {
+        pulsePct = Math.min(pulsePct + 2, 90);
+        setProgress(pulsePct, "Processing...");
+      }, 800);
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+
+        const lines = buffer.split("\n");
+        buffer = lines.pop();
+
+        for (const line of lines) {
+          if (line.startsWith("data:")) {
+            try {
+              const payload = JSON.parse(line.slice(5).trim());
+
+              // Log line
+              if (payload.msg !== undefined) {
+                const msg = payload.msg;
+                let cls = "";
+                if (msg.includes("✅")) cls = "success";
+                else if (msg.includes("⏭️") || msg.includes("skipped")) cls = "skip";
+                else if (msg.includes("❌")) cls = "error";
+                appendLog(msg, cls);
+                logCount++;
+              }
+
+              // Live classification stats
+              if (payload.total !== undefined) {
+                statsBar.style.display = "block";
+                document.getElementById("val-total").textContent     = payload.total;
+                document.getElementById("val-product").textContent   = payload.product;
+                document.getElementById("val-skipped").textContent   = payload.skipped;
+                document.getElementById("val-remaining").textContent = payload.remaining;
+              }
+
+              // Done — show downloads
+              if (payload.files) {
+                clearInterval(pulse);
+                setProgress(100, "Complete");
+                payload.files.forEach(filename => addDownloadLink(filename));
+                downloadSection.style.display = "block";
+              }
+
+              if (payload.msg && payload.msg.includes("❌") && !payload.files) {
+                clearInterval(pulse);
+                setProgress(100, "Done with errors");
+              }
+
+            } catch(_) {}
+          }
+        }
+      }
+      clearInterval(pulse);
+
+    } catch (err) {
+      appendLog("❌ " + err.message, "error");
+    }
+  });
+
+  // ── Helpers ────────────────────────────────────────────────────────────────
+  function appendLog(msg, cls = "") {
+    const line = document.createElement("span");
+    line.className = "log-line" + (cls ? " " + cls : "");
+    line.textContent = msg;
+    logBox.appendChild(line);
+    logBox.appendChild(document.createElement("br"));
+    logBox.scrollTop = logBox.scrollHeight;
+  }
+
+  function setProgress(pct, label) {
+    progressBar.style.width = pct + "%";
+    progressPct.textContent = pct + "%";
+    progressLabel.textContent = label;
+  }
+
+  function addDownloadLink(filename) {
+    const a = document.createElement("a");
+    a.className = "download-btn";
+    a.href      = `/download/${encodeURIComponent(filename)}`;
+    a.download  = filename;
+    a.innerHTML = `<span>📥</span><span>${filename}</span>`;
+    downloadLinks.appendChild(a);
+  }
+
+  function resetStats() {
+    document.getElementById("val-total").textContent     = "0";
+    document.getElementById("val-product").textContent   = "0";
+    document.getElementById("val-skipped").textContent   = "0";
+    document.getElementById("val-remaining").textContent = "0";
+  }
+
+  // ── Reset ──────────────────────────────────────────────────────────────────
+  resetBtn.addEventListener("click", () => {
+    selectedFiles = [];
+    renderFileList();
+    logBox.innerHTML = "";
+    downloadLinks.innerHTML = "";
+    downloadSection.style.display = "none";
+    progressWrap.style.display = "none";
+    logWrap.style.display = "none";
+    statsBar.style.display = "none";
+    resetStats();
+    setProgress(0, "");
+    extractBtn.disabled = true;
+  });
+
+</script>
+</body>
+</html>
